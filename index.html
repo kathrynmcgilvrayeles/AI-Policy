@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Checklist — Learning Activity</title>
+
+  <!-- Inter font + Tailwind -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    :root{
+      --primary-pink:#e72582;
+      --light-grey:#abb5bf;
+      --dark-blue:#1f2a52;
+      --primary-cyan:#00bec7;
+      --light-cyan:#d2f0f0;
+      --darker-blue:#2e4d6b;
+    }
+    *{box-sizing:border-box}
+    body{
+      font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+      background:var(--light-cyan);
+      color:var(--darker-blue);
+      margin:0;
+    }
+
+    .learning-item{
+      cursor:pointer;
+      transition:transform .2s ease, box-shadow .2s ease, background-color .2s ease;
+      outline:none;
+    }
+    .learning-item:hover{ transform:translateY(-2px); box-shadow:0 4px 10px rgba(0,0,0,.06); }
+    .learning-item:focus-visible{ box-shadow:0 0 0 3px rgba(0,190,199,.35); }
+
+    .circle{
+      background:transparent;
+      border:2px solid var(--light-grey);
+      transition:background-color .25s ease, border-color .25s ease;
+    }
+    .checkmark-icon{
+      fill:#fff;
+      opacity:0;
+      transform:scale(.85);
+      transition:opacity .25s ease, transform .25s ease;
+    }
+    .learning-item.completed .circle{
+      background:var(--primary-pink);
+      border-color:var(--primary-pink);
+    }
+    .learning-item.completed .checkmark-icon{
+      opacity:1;
+      transform:scale(1);
+    }
+
+    .progress-track{
+      height:10px;
+      background:#e2e8f0;
+      border-radius:9999px;
+      overflow:hidden;
+    }
+    .progress-bar{
+      height:100%;
+      width:0%;
+      background:var(--primary-pink);
+      transition:width .4s ease;
+    }
+
+    .btn{ background:var(--light-grey); color:var(--darker-blue); }
+    .btn:hover{ background:var(--dark-blue); color:#fff; }
+    .title{ color:var(--dark-blue); }
+  </style>
+</head>
+<body class="p-4 sm:p-8 md:p-12 lg:p-20 flex justify-center items-start min-h-screen">
+
+  <!-- Main Card -->
+  <main class="w-full max-w-4xl bg-white p-6 md:p-8 rounded-2xl shadow-xl">
+    <header class="mb-6">
+      <h1 class="title text-2xl md:text-3xl font-bold">Checklist</h1>
+      <p class="text-sm md:text-base text-[color:var(--darker-blue)] opacity-80">Tick each item as you complete it. Your progress is saved automatically.</p>
+    </header>
+
+    <!-- Progress -->
+    <section aria-label="Progress" class="mb-2 flex items-center justify-between gap-3">
+      <div class="progress-track w-full"><div id="progress-bar" class="progress-bar"></div></div>
+      <div id="progress-label" class="min-w-[4.5rem] text-right text-sm font-semibold title">0%</div>
+    </section>
+
+    <!-- Checklist -->
+    <section id="learning-list" class="space-y-4 md:space-y-6" aria-label="Checklist items">
+      <!-- Items are injected here -->
+    </section>
+
+    <!-- Actions -->
+    <div class="mt-8 flex flex-wrap items-center gap-3">
+      <button id="reset-button" class="btn py-2 px-4 rounded-full font-bold text-sm transition-colors duration-300">Reset all</button>
+      <button id="select-all" class="btn py-2 px-4 rounded-full font-bold text-sm transition-colors duration-300">Select all</button>
+      <button id="clear-all" class="btn py-2 px-4 rounded-full font-bold text-sm transition-colors duration-300">Clear all</button>
+    </div>
+  </main>
+
+  <!-- Corrected content -->
+  <script id="activities-data" type="application/json">
+    [
+      "It ensures consistent and responsible AI use across the organisation.",
+      "It helps mitigate risks associated with AI, including bias and data misuse.",
+      "It builds and maintains trust with customers, partners, and the public.",
+      "It ensures compliance with legal and ethical standards for AI deployment.",
+      "It aligns AI initiatives with the organisation's strategic goals and values.",
+      "It empowers employees to make informed decisions when using AI tools.",
+      "It protects the organisation's reputation and fosters accountability in AI."
+    ]
+  </script>
+
+  <script>
+    const STORAGE_KEY = 'checklist-activity-v2'; // new key for this version
+
+    const el = (sel) => document.querySelector(sel);
+    const listEl = el('#learning-list');
+    const barEl  = el('#progress-bar');
+    const labelEl= el('#progress-label');
+
+    const activitiesData = (() => {
+      try {
+        const raw = document.getElementById('activities-data').textContent.trim();
+        const arr = JSON.parse(raw);
+        return Array.isArray(arr) ? arr : [];
+      } catch { return []; }
+    })();
+
+    const initialState = activitiesData.map((text, i) => ({ id: i + 1, text, completed: false }));
+
+    const loadState = () => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (Array.isArray(saved) && saved.length === initialState.length) return saved;
+      } catch {}
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(initialState));
+      return JSON.parse(localStorage.getItem(STORAGE_KEY));
+    };
+
+    let state = loadState();
+    const saveState = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+    const updateProgress = () => {
+      const done = state.filter(i => i.completed).length;
+      const total = state.length || 1;
+      const pct = Math.round((done / total) * 100);
+      barEl.style.width = pct + '%';
+      labelEl.textContent = pct + '%';
+      labelEl.setAttribute('aria-live','polite');
+    };
+
+    const render = () => {
+      listEl.innerHTML = '';
+      state.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'learning-item flex items-start gap-4 p-4 rounded-xl border border-[color:var(--light-grey)]';
+        if (item.completed) row.classList.add('completed');
+        row.tabIndex = 0;
+        row.setAttribute('role', 'checkbox');
+        row.setAttribute('aria-checked', item.completed ? 'true' : 'false');
+        row.dataset.id = String(item.id);
+
+        row.innerHTML = `
+          <div class="circle w-9 h-9 md:w-10 md:h-10 flex items-center justify-center rounded-full shrink-0 mt-0.5">
+            <svg class="checkmark-icon w-5 h-5 md:w-6 md:h-6" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true">
+              <path d="M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM369 209L241 337c-9.4 9.4-24.6 9.4-33.9 0l-64-64c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l47 47L335 175c9.4-9.4 24.6-9.4 33.9 0s9.4 24.6 0 33.9z"/>
+            </svg>
+          </div>
+          <p class="text-sm md:text-base leading-relaxed select-none">${item.text}</p>
+        `;
+
+        row.addEventListener('click', () => toggle(item.id));
+        row.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(item.id); }
+        });
+
+        listEl.appendChild(row);
+      });
+      updateProgress();
+    };
+
+    const toggle = (id) => {
+      const idx = state.findIndex(i => i.id === id);
+      if (idx === -1) return;
+      state[idx].completed = !state[idx].completed;
+      saveState();
+      render();
+    };
+
+    document.getElementById('reset-button').addEventListener('click', () => {
+      state = state.map(i => ({ ...i, completed:false }));
+      saveState();
+      render();
+    });
+    document.getElementById('select-all').addEventListener('click', () => {
+      state = state.map(i => ({ ...i, completed:true }));
+      saveState();
+      render();
+    });
+    document.getElementById('clear-all').addEventListener('click', () => {
+      state = state.map(i => ({ ...i, completed:false }));
+      saveState();
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
